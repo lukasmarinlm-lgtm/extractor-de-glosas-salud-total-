@@ -1,0 +1,1609 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Extractor de Glosas a Excel | Fundación Clínica Noel</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            clinical: {
+              50: '#f0f7ff',
+              100: '#e0effe',
+              200: '#bae0fd',
+              300: '#7cc8fb',
+              400: '#38acf7',
+              500: '#0e91e9',
+              600: '#0273c7',
+              700: '#035ca1',
+              800: '#074e85',
+              900: '#0c416e'
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- PDF.js (versión estable 3.11.174) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+  <!-- SheetJS (xlsx 0.18.5) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body class="bg-clinical-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Barra Superior Institucional -->
+  <header class="bg-white border-b border-clinical-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-clinical-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <!-- Icono Cruz Clínica SVG -->
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-3-3v6m-7 4h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-clinical-900 leading-tight">
+            Extractor de Notificaciones de Glosas a Excel
+          </h1>
+          <p class="text-xs text-slate-500">
+            Fundación Clínica Noel &bull; Mapeo Automático Salud Total EPS &rarr; RTAGLOSA
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <button id="btn-load-demo" type="button"
+          class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium text-clinical-700 bg-clinical-50 hover:bg-clinical-100 border border-clinical-200 transition flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          Cargar datos de prueba
+        </button>
+
+        <button id="btn-clear-all" type="button"
+          class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 border border-slate-200 transition flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
+          Limpiar todo
+        </button>
+
+        <button id="btn-export-excel" type="button" disabled
+          class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-clinical-600 hover:bg-clinical-700 disabled:bg-slate-300 disabled:cursor-not-allowed shadow-sm transition flex items-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          Descargar Excel (.xlsx)
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenedor Principal -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Alerta / Notificación Dinámica (sin alert()) -->
+    <div id="alert-box" class="hidden rounded-xl border p-4 text-sm flex items-start justify-between gap-3 transition-all">
+      <div class="flex items-start gap-2.5">
+        <span id="alert-icon" class="mt-0.5 shrink-0"></span>
+        <div>
+          <p id="alert-title" class="font-semibold"></p>
+          <p id="alert-message" class="text-xs mt-0.5 opacity-90"></p>
+        </div>
+      </div>
+      <button type="button" id="btn-close-alert" class="text-xs font-bold opacity-70 hover:opacity-100 px-1.5 py-0.5 rounded">
+        &times;
+      </button>
+    </div>
+
+    <!-- Zonas de Carga (Grid 2 Columnas) -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+      <!-- ZONA 1: Plantilla Excel -->
+      <div class="bg-white rounded-2xl border border-clinical-200 p-5 shadow-sm flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-full bg-clinical-100 text-clinical-700 text-xs font-bold flex items-center justify-center">1</span>
+              <h2 class="text-sm sm:text-base font-bold text-clinical-900">Plantilla Excel de Destino (RTAGLOSA)</h2>
+            </div>
+            <span id="excel-status-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-clinical-100 text-clinical-800">
+              14 subtítulos precargados
+            </span>
+          </div>
+
+          <p class="text-xs text-slate-500 mb-3">
+            La estructura base ya está lista. Si deseas, sube tu archivo <code class="bg-slate-100 px-1 rounded text-slate-700">.xlsx</code> para leer dinámicamente sus subtítulos de la fila 1 y conservar tus hojas adicionales al exportar.
+          </p>
+
+          <!-- Dropzone Excel -->
+          <div id="dropzone-excel"
+            class="border-2 border-dashed border-clinical-200 hover:border-clinical-500 bg-clinical-50/50 hover:bg-clinical-50 rounded-xl p-4 text-center cursor-pointer transition">
+            <input id="input-excel" type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" class="hidden" />
+            <div class="flex flex-col items-center justify-center gap-1.5">
+              <svg class="w-7 h-7 text-clinical-600" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+              <p class="text-xs sm:text-sm font-semibold text-clinical-900" id="excel-file-label">
+                Arrastra tu plantilla Excel aquí o haz clic para seleccionar
+              </p>
+              <p class="text-[11px] text-slate-400">Opcional &bull; Soporta archivos .xlsx y .xls</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Píldoras de Subtítulos Detectados -->
+        <div class="mt-4 pt-3 border-t border-slate-100">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              Subtítulos activos (<span id="headers-count">14</span>)
+            </span>
+            <button type="button" id="btn-reset-template" class="text-[11px] text-clinical-600 hover:underline font-medium">
+              Restaurar plantilla Clínica Noel
+            </button>
+          </div>
+          <div id="detected-headers-pills" class="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+
+      <!-- ZONA 2: Carga de Archivos PDF -->
+      <div class="bg-white rounded-2xl border border-clinical-200 p-5 shadow-sm flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-full bg-clinical-100 text-clinical-700 text-xs font-bold flex items-center justify-center">2</span>
+              <h2 class="text-sm sm:text-base font-bold text-clinical-900">Archivos PDF de Notificación (Salud Total)</h2>
+            </div>
+            <span id="pdf-files-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600">
+              0 archivos procesados
+            </span>
+          </div>
+
+          <p class="text-xs text-slate-500 mb-3">
+            Sube uno o varios PDFs de notificación de glosas. Se extraerán automáticamente el <strong>Valor Servicio</strong> en <code class="bg-slate-100 px-1 rounded">ValorGlosaTotalxServ</code> y el <strong>Valor Total Glosa</strong> en <code class="bg-slate-100 px-1 rounded">ValoraObjetadoIPS</code>.
+          </p>
+
+          <!-- Dropzone PDF -->
+          <div id="dropzone-pdf"
+            class="border-2 border-dashed border-clinical-300 hover:border-clinical-600 bg-clinical-50/70 hover:bg-clinical-100/60 rounded-xl p-5 text-center cursor-pointer transition">
+            <input id="input-pdf" type="file" accept=".pdf,application/pdf" multiple class="hidden" />
+            <div class="flex flex-col items-center justify-center gap-1.5">
+              <svg class="w-8 h-8 text-clinical-600" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+              </svg>
+              <p class="text-xs sm:text-sm font-semibold text-clinical-900">
+                Arrastra aquí los PDFs de glosas o haz clic para examinar
+              </p>
+              <p class="text-[11px] text-slate-500">Permite selección múltiple de archivos .pdf</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Barra de Progreso en Tiempo Real -->
+        <div id="progress-wrapper" class="mt-4 pt-3 border-t border-slate-100 hidden">
+          <div class="flex items-center justify-between text-xs mb-1.5">
+            <span id="progress-text" class="font-medium text-clinical-800 truncate">Procesando documento...</span>
+            <span id="progress-percent" class="font-bold text-clinical-700 ml-2">0%</span>
+          </div>
+          <div class="w-full bg-clinical-100 rounded-full h-2.5 overflow-hidden">
+            <div id="progress-bar" class="bg-clinical-600 h-2.5 rounded-full transition-all duration-150" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- Lista de PDFs Cargados -->
+        <div id="processed-files-list" class="mt-3 flex flex-wrap gap-1.5 max-h-20 overflow-y-auto"></div>
+      </div>
+    </section>
+
+    <!-- Tarjetas de Indicadores (KPIs) -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white rounded-2xl border border-clinical-100 p-4 shadow-sm flex items-center gap-3.5">
+        <div class="w-11 h-11 rounded-xl bg-clinical-100 text-clinical-700 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h16M4 18h16" />
+          </svg>
+        </div>
+        <div>
+          <p class="text-xs font-medium text-slate-500">Registros Extraídos</p>
+          <p id="kpi-rows" class="text-xl font-bold text-slate-900">0</p>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-clinical-100 p-4 shadow-sm flex items-center gap-3.5">
+        <div class="w-11 h-11 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+        </div>
+        <div>
+          <p class="text-xs font-medium text-slate-500">Facturas Únicas</p>
+          <p id="kpi-invoices" class="text-xl font-bold text-slate-900">0</p>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-clinical-100 p-4 shadow-sm flex items-center gap-3.5">
+        <div class="w-11 h-11 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <p class="text-xs font-medium text-slate-500 truncate">Valor Servicio (ValorGlosaTotalxServ)</p>
+          <p id="kpi-valor-servicio" class="text-lg font-bold text-slate-900 truncate">$ 0</p>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-clinical-100 p-4 shadow-sm flex items-center gap-3.5">
+        <div class="w-11 h-11 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <p class="text-xs font-medium text-slate-500 truncate">Total Glosa (ValoraObjetadoIPS)</p>
+          <p id="kpi-valor-glosa" class="text-lg font-bold text-clinical-700 truncate">$ 0</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sección de Tabla Interactiva y Filtros -->
+    <section class="bg-white rounded-2xl border border-clinical-200 shadow-sm overflow-hidden flex flex-col">
+      <!-- Controles de Búsqueda y Filtro -->
+      <div class="p-4 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3 bg-slate-50/60">
+        <div class="relative flex-1 max-w-md">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <input id="search-input" type="text" placeholder="Buscar por factura, servicio, radicado, NUMREG o código..."
+            class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-clinical-500 focus:border-clinical-500" />
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5" id="filter-buttons">
+          <button type="button" data-code="ALL" class="filter-btn active px-3 py-1.5 rounded-lg text-xs font-semibold bg-clinical-600 text-white transition">Todos</button>
+          <button type="button" data-code="TA" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-clinical-50 transition">TA</button>
+          <button type="button" data-code="AU" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-clinical-50 transition">AU</button>
+          <button type="button" data-code="SO" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-clinical-50 transition">SO</button>
+          <button type="button" data-code="FA" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-clinical-50 transition">FA</button>
+          <button type="button" data-code="CL" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-clinical-50 transition">CL</button>
+          <button type="button" data-code="CO" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-clinical-50 transition">CO</button>
+        </div>
+      </div>
+
+      <!-- Contenedor Scrollable de la Tabla -->
+      <div class="overflow-x-auto max-h-[540px]">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead id="table-head" class="bg-clinical-900 text-white sticky top-0 z-20"></thead>
+          <tbody id="table-body" class="divide-y divide-slate-100 bg-white">
+            <tr>
+              <td colspan="15" class="py-14 px-4 text-center text-slate-400">
+                <div class="max-w-sm mx-auto space-y-2">
+                  <p class="text-sm font-semibold text-slate-600">Aún no hay registros extraídos</p>
+                  <p class="text-xs">Arrastra uno o varios archivos PDF de notificación de glosas en la Zona 2 para visualizar y editar los datos aquí.</p>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Pie de Tabla -->
+      <div class="px-4 py-3 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+        <span id="table-showing-label">Mostrando 0 de 0 registros</span>
+        <span>Haz clic sobre cualquier celda para editar su contenido antes de exportar a Excel.</span>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. CONFIGURACIÓN DE PDF.JS (CON WORKER CDN DE RESPALDO Y MODO SIN WORKER)
+      // =========================================================================
+      const PDFJS_WORKER_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions) {
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER_URL;
+      }
+
+      // =========================================================================
+      // 2. CONSTANTES Y ESTADO GLOBAL DE LA APLICACIÓN
+      // =========================================================================
+      const DEFAULT_HEADERS = [
+        'NumeroRad_',
+        'PrefijoFac_',
+        'NumeroFac_',
+        'NUMREG',
+        'NombreServicio',
+        'ValorGlosaTotalxServ',
+        'CodMotvGlosaGeneral',
+        'CodMotvGlosaEspc',
+        'ValorAceptadoIPS',
+        'ValoraObjetadoIPS',
+        'Codigo Respuesta a glosas',
+        'ConceptoRespuesta',
+        'Observacion IPS',
+        'Copia (s) del(los) soporte(s), sobre el cual objeta, si es el caso RIPS cuando aplique'
+      ];
+
+      const state = {
+        headers: [...DEFAULT_HEADERS],
+        workbook: null,
+        sheetName: 'Hoja1',
+        records: [],
+        processedFiles: [],
+        filterCode: 'ALL',
+        searchQuery: ''
+      };
+
+      // =========================================================================
+      // 3. UTILIDADES DE NORMALIZACIÓN Y FORMATO (LIMPIEZA UNICODE INVISIBLE)
+      // =========================================================================
+      function stripInvisibleChars(str) {
+        // Elimina caracteres de control, plano suplementario privado (ej. \u{100003}) y espacios cero-ancho
+        return String(str || '')
+          .replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200D\uFEFF]/g, '')
+          .replace(/[\uD800-\uDFFF]/g, '')
+          .trim();
+      }
+
+      function normalizeKey(str) {
+        return stripInvisibleChars(str)
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase()
+          .replace(/[^a-z0-9]/g, '');
+      }
+
+      function escapeHtml(text) {
+        return String(text == null ? '' : text)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#039;');
+      }
+
+      function formatCurrencyCOP(value) {
+        const num = Number(value) || 0;
+        return num.toLocaleString('es-CO', {
+          style: 'currency',
+          currency: 'COP',
+          maximumFractionDigits: 0
+        });
+      }
+
+      function showAlert(type, title, message) {
+        const box = document.getElementById('alert-box');
+        const icon = document.getElementById('alert-icon');
+        const titleEl = document.getElementById('alert-title');
+        const msgEl = document.getElementById('alert-message');
+
+        box.className = 'rounded-xl border p-4 text-sm flex items-start justify-between gap-3 transition-all';
+        if (type === 'error') {
+          box.classList.add('bg-red-50', 'border-red-200', 'text-red-800');
+          icon.innerHTML = '<svg class="w-5 h-5 text-red-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>';
+        } else if (type === 'warning') {
+          box.classList.add('bg-amber-50', 'border-amber-200', 'text-amber-800');
+          icon.innerHTML = '<svg class="w-5 h-5 text-amber-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>';
+        } else {
+          box.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-800');
+          icon.innerHTML = '<svg class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>';
+        }
+
+        titleEl.textContent = title;
+        msgEl.textContent = message;
+        box.classList.remove('hidden');
+      }
+
+      // =========================================================================
+      // 4. LECTURA DE PLANTILLA EXCEL (SHEETJS)
+      // =========================================================================
+      function handleExcelUpload(file) {
+        if (!file) return;
+        const reader = new FileReader();
+
+        reader.onload = function (e) {
+          try {
+            const data = new Uint8Array(e.target.result);
+            const wb = XLSX.read(data, { type: 'array' });
+            const firstSheetName = wb.SheetNames.includes('Hoja1') ? 'Hoja1' : wb.SheetNames[0];
+            const ws = wb.Sheets[firstSheetName];
+            const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+            if (!rows || rows.length === 0 || !rows[0].some(function (cell) { return stripInvisibleChars(cell) !== ''; })) {
+              showAlert('error', 'Plantilla Excel vacía', 'La primera fila de la hoja no contiene subtítulos válidos.');
+              return;
+            }
+
+            // Extraer subtítulos no vacíos de la fila 1 conservando el nombre original exacto para exportar
+            const extractedHeaders = rows[0]
+              .map(function (h) { return String(h == null ? '' : h).trim(); })
+              .filter(function (h) { return stripInvisibleChars(h).length > 0; });
+
+            state.headers = extractedHeaders;
+            state.workbook = wb;
+            state.sheetName = firstSheetName;
+
+            document.getElementById('excel-file-label').textContent = file.name;
+            document.getElementById('excel-status-badge').textContent = extractedHeaders.length + ' subtítulos leídos';
+
+            renderHeaderPills();
+            renderTable();
+            showAlert('success', 'Plantilla Excel cargada', 'Se detectaron ' + extractedHeaders.length + ' subtítulos en la hoja "' + firstSheetName + '".');
+          } catch (err) {
+            showAlert('error', 'Error al leer el archivo Excel', err.message || 'Verifica que sea un archivo .xlsx o .xls válido.');
+          }
+        };
+
+        reader.onerror = function () {
+          showAlert('error', 'Error de lectura', 'No se pudo acceder al archivo Excel seleccionado.');
+        };
+
+        reader.readAsArrayBuffer(file);
+      }
+
+      function renderHeaderPills() {
+        const container = document.getElementById('detected-headers-pills');
+        const countEl = document.getElementById('headers-count');
+        countEl.textContent = state.headers.length;
+
+        container.innerHTML = state.headers.map(function (h) {
+          const cleanLabel = stripInvisibleChars(h);
+          const norm = normalizeKey(h);
+          const isAutoMapped = [
+            'numerorad', 'prefijofac', 'numerofac', 'numreg',
+            'nombreservicio', 'valorglosatotalxser', 'codmotvglosageneral',
+            'codmotvglosaesp', 'valoraobjetadoips', 'valorobjetadoips', 'valoraceptadoips'
+          ].some(function (k) { return norm.includes(k); });
+
+          const badgeClass = isAutoMapped
+            ? 'bg-clinical-100 text-clinical-900 border-clinical-300 font-semibold'
+            : 'bg-slate-50 text-slate-500 border-slate-200';
+
+          const shortText = cleanLabel.length > 28 ? cleanLabel.slice(0, 28) + '...' : cleanLabel;
+          return '<span class="px-2 py-0.5 rounded-md text-[11px] border ' + badgeClass + '" title="' + escapeHtml(cleanLabel) + '">' + escapeHtml(shortText) + '</span>';
+        }).join('');
+      }
+
+      // =========================================================================
+      // 5. MOTOR DE EXTRACCIÓN ESPACIAL PDF (SALUD TOTAL EPS)
+      // =========================================================================
+      function readFileAsArrayBuffer(file) {
+        if (file && typeof file.arrayBuffer === 'function') {
+          return file.arrayBuffer();
+        }
+        return new Promise(function (resolve, reject) {
+          const reader = new FileReader();
+          reader.onload = function (e) { resolve(e.target.result); };
+          reader.onerror = function () { reject(new Error('No se pudo leer el archivo desde el disco.')); };
+          reader.readAsArrayBuffer(file);
+        });
+      }
+
+      async function loadPdfDocument(arrayBuffer) {
+        if (!window.pdfjsLib) {
+          throw new Error('La librería PDF.js no se cargó correctamente. Verifica tu conexión a internet.');
+        }
+
+        const uint8Data = new Uint8Array(arrayBuffer);
+
+        // Intento 1: con worker oficial configurado (rápido para PDFs grandes de 70+ páginas)
+        try {
+          if (window.pdfjsLib.GlobalWorkerOptions && !window.pdfjsLib.GlobalWorkerOptions.workerSrc) {
+            window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER_URL;
+          }
+          const taskWithWorker = window.pdfjsLib.getDocument({
+            data: uint8Data.slice(),
+            isEvalSupported: false,
+            useSystemFonts: true
+          });
+          return await taskWithWorker.promise;
+        } catch (workerErr) {
+          // Intento 2: respaldo en hilo principal si el entorno/iframe bloquea Web Workers externos
+          const taskFallback = window.pdfjsLib.getDocument({
+            data: uint8Data.slice(),
+            disableWorker: true,
+            isEvalSupported: false,
+            useSystemFonts: true
+          });
+          return await taskFallback.promise;
+        }
+      }
+
+      // Detecta posiciones X de los 20 encabezados de Salud Total EPS (o usa calibración de respaldo)
+      function detectColumnAnchors(items, pageWidth) {
+        // Calibración real del reporte "Notificación de Glosas" de Salud Total (página 1008 x 612 pt).
+        // Las posiciones X medidas se escalan al ancho real de la página.
+        const scale = (pageWidth && pageWidth > 400) ? pageWidth : 1008;
+        const K = function (x) { return x * scale / 1008; };
+        const defaults = {
+          fecha: K(20),
+          numRad: K(59),
+          prefFact: K(117),
+          numFact: K(153),
+          numReg: K(195),
+          docAfil: K(240),
+          nomAfil: K(287),
+          autoriz: K(346),
+          servicio: K(397),
+          valServ: K(451),
+          cantFact: K(493),
+          valUnit: K(517),
+          valTotGlosa: K(560),
+          valDetGlosa: K(612),
+          descMot: K(661),
+          obs: K(732),
+          codGen: K(765),
+          motGen: K(803),
+          codEsp: K(852),
+          motEsp: K(886),
+          headerBottomY: null
+        };
+
+        // Las páginas 3 en adelante NO repiten el encabezado: se reutilizan las anclas
+        // detectadas en la última página que sí lo traía (si existen).
+        const fallbackAnchors = function () {
+          if (window.__glosaAnchorsCache && window.__glosaAnchorsCache.__scale === scale) {
+            const c = Object.assign({}, window.__glosaAnchorsCache);
+            c.headerBottomY = null;
+            return c;
+          }
+          return defaults;
+        };
+
+        const headerCandidates = items.filter(function (it) {
+          const s = it.str.toLowerCase();
+          return (
+            s.includes('fecha') ||
+            s.includes('rad.') ||
+            s.includes('pref') ||
+            s.includes('numreg') ||
+            s.includes('servicio') ||
+            s.includes('glosa') ||
+            s.includes('motivo') ||
+            s.includes('espec')
+          );
+        });
+
+        // Un encabezado real debe traer las celdas exactas "NumReg" y "Servicio" (las páginas 3+ no lo repiten;
+        // palabras del cuerpo como "ESPECIALISTA" o "Autorización" no deben confundirse con encabezados).
+        const hasExactNumReg = items.some(function (it) { return it.str.trim().toLowerCase() === 'numreg'; });
+        const hasExactServicio = items.some(function (it) { return it.str.trim().toLowerCase() === 'servicio'; });
+
+        if (!hasExactNumReg || !hasExactServicio || headerCandidates.length < 4) {
+          return fallbackAnchors();
+        }
+
+        const refToken = headerCandidates.find(function (it) {
+          const s = it.str.toLowerCase();
+          return s.includes('numreg') || s.includes('fecha');
+        }) || headerCandidates[0];
+
+        const headerBand = items.filter(function (it) {
+          return Math.abs(it.y - refToken.y) <= 24;
+        });
+
+        if (headerBand.length < 5) {
+          return fallbackAnchors();
+        }
+
+        defaults.headerBottomY = Math.min.apply(null, headerBand.map(function (it) { return it.y; })) - 4;
+
+        headerBand.forEach(function (it) {
+          const s = it.str.toLowerCase().trim();
+          if (s.includes('fecha')) defaults.fecha = it.x;
+          else if (s === 'num') {
+            if (it.x > defaults.fecha + 15 && it.x < defaults.prefFact) defaults.numRad = it.x;
+          } else if (s.includes('pref')) defaults.prefFact = it.x;
+          else if (s.includes('fact.') && it.x > defaults.prefFact && it.x < defaults.numReg) defaults.numFact = it.x;
+          else if (s.includes('numreg')) defaults.numReg = it.x;
+          else if (s.includes('doc')) defaults.docAfil = it.x;
+          else if (s.includes('nombre') || s.includes('afili')) defaults.nomAfil = it.x;
+          else if (s.includes('autoriz')) defaults.autoriz = it.x;
+          else if (s.includes('serv') && !s.includes('valor')) defaults.servicio = it.x;
+          else if (s === 'valor' && it.x > defaults.servicio && it.x < defaults.cantFact) defaults.valServ = it.x;
+          else if (s.includes('cant')) defaults.cantFact = it.x;
+          else if (s.includes('unitario')) defaults.valUnit = it.x;
+          else if (s.includes('total')) defaults.valTotGlosa = it.x;
+          else if (s.includes('detalle')) defaults.valDetGlosa = it.x;
+          else if (s.includes('descripcion')) defaults.descMot = it.x;
+          else if (s.includes('observa')) defaults.obs = it.x;
+          else if (s.includes('genr')) defaults.codGen = it.x;
+          else if (s.includes('general')) defaults.motGen = it.x;
+          else if (s.includes('espec') && !s.includes('especifico')) defaults.codEsp = it.x;
+          else if (s.includes('especifico')) defaults.motEsp = it.x;
+        });
+
+        // Recalibrar límites de Servicio usando los tokens numéricos reales (ej. "27551.00") de la página
+        const decimalTokens = items.filter(function (it) {
+          return /^\d+\.\d{2}$/.test(it.str.trim()) && it.x > defaults.numReg;
+        });
+        if (decimalTokens.length > 0) {
+          const minDecX = Math.min.apply(null, decimalTokens.map(function (t) { return t.x; }));
+          if (minDecX > defaults.autoriz + 30) {
+            defaults.valServ = minDecX;
+          }
+        }
+
+        // Asegurar que la coordenada X del encabezado 'Servicio' sea precisa
+        const exactServicioHeader = headerBand.find(function (it) {
+          const s = it.str.toLowerCase().trim();
+          return (s === 'servicio' || s === 'servicios') && it.x > defaults.numReg && it.x < defaults.valServ;
+        });
+        if (exactServicioHeader) {
+          defaults.servicio = exactServicioHeader.x;
+        }
+
+        defaults.__scale = scale;
+        window.__glosaAnchorsCache = Object.assign({}, defaults);
+        return defaults;
+      }
+
+      // Convierte los tokens de una banda vertical en un registro limpio
+      function parseBandToRecord(bandItems, anchors, sourceFileName) {
+        const sortCell = function (arr) {
+          return arr.slice().sort(function (a, b) {
+            return Math.abs(a.y - b.y) < 3.5 ? a.x - b.x : b.y - a.y;
+          });
+        };
+
+        // Parsea montos monetarios (ej. "27551.00" -> 27551, "932" -> 932, "0" -> 0)
+        const parsePdfAmount = function (tokens) {
+          const ordered = sortCell(tokens);
+          if (ordered.length === 0) return null;
+
+          const joined = ordered.map(function (t) { return t.str; }).join(' ').trim();
+          const match = joined.match(/\d[\d.,]*/);
+          if (!match) return null;
+
+          let numStr = match[0];
+          if (/\.\d{1,2}$/.test(numStr)) {
+            numStr = numStr.replace(/,/g, '');
+            return Math.round(parseFloat(numStr) * 100) / 100;
+          }
+          if (/,\d{1,2}$/.test(numStr)) {
+            numStr = numStr.replace(/\./g, '').replace(',', '.');
+            return Math.round(parseFloat(numStr) * 100) / 100;
+          }
+          return parseFloat(numStr.replace(/[.,]/g, '')) || 0;
+        };
+
+        // Detectar anclas reales dentro de esta fila para evitar cruces entre Prefijo, Factura, NUMREG y Cédula
+        const sortedRowTokens = sortCell(bandItems);
+        const prefToken = sortedRowTokens.find(function (t) {
+          return /^FCNL$/i.test(t.str.trim()) || (/^[A-Z]{3,5}$/.test(t.str.trim()) && t.x > anchors.numRad && t.x < anchors.docAfil);
+        });
+
+        const rowPrefX = prefToken ? prefToken.x : anchors.prefFact;
+        const rowFactX = prefToken ? (prefToken.x + 12) : anchors.numFact;
+
+        // Buscar el primer número de 8 a 11 dígitos justo después de la factura (corresponde a NUMREG, antes de la cédula)
+        const numRegCandidate = sortedRowTokens.find(function (t) {
+          return t.x > (rowFactX + 12) && t.x < (anchors.nomAfil - 10) && /^\d{7,11}$/.test(t.str.replace(/\s+/g, ''));
+        });
+        const rowNumRegX = numRegCandidate ? numRegCandidate.x : anchors.numReg;
+
+        // Buscar el primer decimal (Valor Servicio) dentro de la fila para delimitar exactamente el borde derecho de Servicio
+        const rowValServToken = sortedRowTokens.find(function (t) {
+          return t.x > (rowNumRegX + 40) && t.x < (anchors.cantFact + 25) && /^\d+\.\d{2}$/.test(t.str.trim());
+        });
+        const rowValServX = rowValServToken ? rowValServToken.x : anchors.valServ;
+
+        // Buscar todos los tokens numéricos en la sección financiera derecha (desde Valor Servicio hasta Descripción Motivo)
+        const financialTokens = sortedRowTokens.filter(function (t) {
+          return t.x >= (rowValServX - 4) && t.x < (anchors.descMot - 4) && /^\d[\d.,]*$/.test(t.str.trim());
+        });
+
+        // Determinar el borde IZQUIERDO real de la columna Servicio en esta fila:
+        // Se apoya directamente en el encabezado 'Servicio' (anchors.servicio) y en el final real de Num Autoriz. / Nombre Afiliado
+        // para garantizar que ninguna fila quede vacía o recortada, sin importar el tipo de servicio.
+        const topLineY = prefToken ? prefToken.y : (sortedRowTokens[0] ? sortedRowTokens[0].y : 0);
+        const authTokensInRow = sortedRowTokens.filter(function (t) {
+          const txt = t.str.trim();
+          const isTopRowLine = Math.abs(t.y - topLineY) <= 12;
+          return (
+            isTopRowLine &&
+            t.x >= (anchors.nomAfil + 15) &&
+            t.x < (anchors.servicio - 4) &&
+            (txt === '0' || (/^[A-Z0-9\-]{6,22}$/i.test(txt) && /\d/.test(txt) && !txt.includes('/') && !txt.includes('%') && !txt.includes('.')))
+          );
+        });
+
+        // Buscar dónde termina realmente el Nombre del Afiliado en esta fila (último token puramente alfabético a la izquierda de Autoriz/Servicio)
+        const afiliadoTokensInRow = sortedRowTokens.filter(function (t) {
+          const txt = t.str.trim();
+          return (
+            t.x >= (anchors.docAfil + 18) &&
+            t.x < (anchors.autoriz - 6) &&
+            /^[A-ZÁÉÍÓÚÑ]+$/i.test(txt)
+          );
+        });
+
+        // Punto de partida anclado al encabezado 'Servicio' con margen izquierdo de seguridad (-12px)
+        let serviceLeftBound = anchors.servicio - 12;
+        if (authTokensInRow.length > 0) {
+          const maxAuthRight = Math.max.apply(null, authTokensInRow.map(function (t) {
+            return t.x + (t.width > 0 ? t.width : (t.str.length * 4.5));
+          }));
+          serviceLeftBound = Math.min(serviceLeftBound, maxAuthRight + 1);
+        } else if (afiliadoTokensInRow.length > 0) {
+          const maxAfilRight = Math.max.apply(null, afiliadoTokensInRow.map(function (t) {
+            return t.x + (t.width > 0 ? t.width : (t.str.length * 4.5));
+          }));
+          serviceLeftBound = Math.max(maxAfilRight + 2, anchors.servicio - 16);
+        }
+
+        // Borde DERECHO exacto de Servicio: justo antes del primer decimal (Valor Servicio)
+        const serviceRightBound = rowValServToken ? (rowValServX - 0.5) : (anchors.valServ - 1);
+
+        const cols = {
+          fecha: [],
+          numRad: [],
+          prefFact: [],
+          numFact: [],
+          numReg: [],
+          docAfil: [],
+          nomAfil: [],
+          autoriz: [],
+          servicio: [],
+          valServ: [],
+          cantFact: [],
+          valUnit: [],
+          valTotGlosa: [],
+          valDetGlosa: [],
+          descMot: [],
+          obs: [],
+          codGen: [],
+          motGen: [],
+          codEsp: [],
+          motEsp: []
+        };
+
+        const mid = function (a, b) { return (a + b) / 2; };
+        const b1 = mid(anchors.fecha, anchors.numRad);
+        const b2 = prefToken ? (rowPrefX - 4) : mid(anchors.numRad, anchors.prefFact);
+        const b3 = prefToken ? (rowPrefX + 18) : mid(anchors.prefFact, anchors.numFact);
+        const b4 = numRegCandidate ? (rowNumRegX - 4) : mid(anchors.numFact, anchors.numReg);
+        const b5 = numRegCandidate ? (rowNumRegX + 26) : mid(anchors.numReg, anchors.docAfil);
+        const b6 = mid(anchors.docAfil, anchors.nomAfil);
+        const b7 = mid(anchors.nomAfil, anchors.autoriz);
+        const b8 = serviceLeftBound;
+        const b9 = serviceRightBound;
+        const b10 = mid(rowValServX, anchors.cantFact);
+
+        // Clasificar todos los tokens de la fila en sus respectivas columnas
+        sortedRowTokens.forEach(function (t) {
+          const x = t.x;
+          if (x < b1) cols.fecha.push(t);
+          else if (x < b2) cols.numRad.push(t);
+          else if (x < b3) cols.prefFact.push(t);
+          else if (x < b4) cols.numFact.push(t);
+          else if (x < b5) cols.numReg.push(t);
+          else if (x < b6) cols.docAfil.push(t);
+          else if (x < b7) cols.nomAfil.push(t);
+          else if (x < b8) cols.autoriz.push(t);
+          else if (x < b9) cols.servicio.push(t);
+          else if (x < b10) cols.valServ.push(t);
+          else if (x < anchors.descMot - 4) cols.valTotGlosa.push(t);
+          else if (x < anchors.obs - 4) cols.descMot.push(t);
+          else if (x < anchors.codGen - 4) cols.obs.push(t);
+          else if (x < anchors.motGen - 2) cols.codGen.push(t);
+          else if (x < anchors.codEsp - 2) cols.motGen.push(t);
+          else if (x < anchors.motEsp - 2) cols.codEsp.push(t);
+          else cols.motEsp.push(t);
+        });
+
+        // 1. NumeroRad_ (número de radicado de 12 a 18 dígitos)
+        const radText = sortCell(cols.numRad).map(function (t) { return t.str.trim(); }).join('');
+        const radMatch = radText.match(/\d{10,20}/);
+        let numeroRad = radMatch ? radMatch[0] : '';
+        if (!numeroRad) {
+          const fallbackRad = sortedRowTokens.find(function (t) {
+            return t.x < rowPrefX && /^\d{12,20}$/.test(t.str.replace(/\s+/g, ''));
+          });
+          numeroRad = fallbackRad ? fallbackRad.str.replace(/\s+/g, '') : '';
+        }
+
+        // 2. PrefijoFac_ y 3. NumeroFac_
+        const prefRaw = sortCell(cols.prefFact).map(function (t) { return t.str.trim(); }).join('').toUpperCase();
+        const prefMatch = prefRaw.match(/[A-Z]{2,6}/);
+        const prefijoFac = prefToken ? prefToken.str.trim().toUpperCase() : (prefMatch ? prefMatch[0] : 'FCNL');
+
+        const factRaw = sortCell(cols.numFact).map(function (t) { return t.str.trim(); }).join(' ');
+        const factDigitsMatch = factRaw.match(/\d{4,10}/);
+        const numFactDigits = factDigitsMatch ? factDigitsMatch[0] : '';
+        const numeroFac = numFactDigits ? (prefijoFac + ' ' + numFactDigits).trim() : '';
+
+        // 4. NUMREG
+        const numRegRaw = sortCell(cols.numReg).map(function (t) { return t.str.trim(); }).join('');
+        const numRegMatch = numRegRaw.match(/\d{6,12}/);
+        const numRegStr = numRegCandidate
+          ? numRegCandidate.str.replace(/\s+/g, '')
+          : (numRegMatch ? numRegMatch[0] : '');
+        const numReg = numRegStr ? Number(numRegStr) : '';
+
+        // Descartar bandas que no correspondan a una fila válida de factura/servicio
+        if (!numeroRad && !numFactDigits && !numRegStr) {
+          return null;
+        }
+
+        // 5. NombreServicio: Leer 1 a 1 todos los tokens bajo la columna 'Servicio' del PDF (consultas, medicamentos, insumos, interconsultas, quirúrgicos)
+        const rawServiceCandidates = sortedRowTokens.filter(function (t) {
+          const txt = t.str.trim();
+          if (!txt) return false;
+          if (rowValServToken && t === rowValServToken) return false;
+          if (financialTokens.indexOf(t) !== -1) return false;
+          if (authTokensInRow.indexOf(t) !== -1) return false;
+          if (afiliadoTokensInRow.indexOf(t) !== -1) return false;
+          return t.x >= serviceLeftBound && t.x < serviceRightBound;
+        });
+
+        let servicioTokens = sortCell(rawServiceCandidates).map(function (t) { return t.str.trim(); }).filter(Boolean);
+
+        // Respaldo de emergencia ampliado entre Num Autoriz y Valor Servicio si la columna vino desplazada
+        if (servicioTokens.length === 0) {
+          const emergencyCandidates = sortedRowTokens.filter(function (t) {
+            const txt = t.str.trim();
+            if (!txt) return false;
+            if (rowValServToken && t === rowValServToken) return false;
+            if (financialTokens.indexOf(t) !== -1) return false;
+            if (authTokensInRow.indexOf(t) !== -1) return false;
+            if (afiliadoTokensInRow.indexOf(t) !== -1) return false;
+            return t.x >= (anchors.autoriz - 12) && t.x < (anchors.cantFact - 4);
+          });
+          servicioTokens = sortCell(emergencyCandidates).map(function (t) { return t.str.trim(); }).filter(Boolean);
+        }
+
+        const leakedValServ = servicioTokens.find(function (s) { return /^\d+\.\d{2}$/.test(s); });
+        servicioTokens = servicioTokens.filter(function (s, idx) {
+          // Descartar valores monetarios con 2 decimales (Valor Servicio)
+          // (los decimales pequeños como 0.25 de "0.25 G/ML" son parte del nombre y se conservan)
+          if (/^\d+\.\d{2}$/.test(s) && parseFloat(s) >= 100) return false;
+          // Descartar el "0" aislado de Num Autoriz si se coló al principio
+          if (idx === 0 && s === '0') return false;
+          // Descartar códigos de autorización largos tipo 08192-2655558106 o números puros de >= 7 dígitos (cédulas/radicados)
+          if (/^\d{4,6}-\d{5,}$/.test(s)) return false;
+          if (/^\d{7,}$/.test(s)) return false;
+          return true;
+        });
+
+        // Unir palabras partidas por salto de línea en el PDF (ej. "ACETAMINOF EN" -> "ACETAMINOFEN", "INTERCONSU LTA" -> "INTERCONSULTA")
+        let nombreServicio = servicioTokens.join(' ').replace(/\s+/g, ' ').trim();
+        nombreServicio = nombreServicio
+          .replace(/([A-ZÁÉÍÓÚÑ]{2,})-\s+([A-ZÁÉÍÓÚÑ])/g, '$1-$2')
+          .replace(/\b(ACETAMINOF)\s+(EN)\b/gi, '$1$2')
+          .replace(/\b(REMIFENTANI)\s+(LO)\b/gi, '$1$2')
+          .replace(/\b(CLORHIDRAT)\s+(O)\b/gi, '$1$2')
+          .replace(/\b(RECONSTITUI)\s+(R)\b/gi, '$1$2')
+          .replace(/\b(CLORU)\s+(RO)\b/gi, '$1$2')
+          .replace(/\b(CLO)\s+(RURO)\b/gi, '$1$2')
+          .replace(/\b(CORTICOTOMÍ)\s+(A)\b/gi, '$1$2')
+          .replace(/\b(POLIETILENGL)\s+(ICOL)\b/gi, '$1$2')
+          .replace(/\b(INTERCONSU)\s+(LTA)\b/gi, '$1$2')
+          .replace(/\b(ANESTESIOLO)\s+(GIA)\b/gi, '$1$2')
+          .replace(/\b(OTORRINOLA)\s+(RINGOLOGIA)\b/gi, '$1$2')
+          .replace(/\b(MICRONEBULI)\s+(ZACION)\b/gi, '$1$2')
+          .replace(/\b(ADMINISTRAC)\s+(ION)\b/gi, '$1$2')
+          .replace(/\b(DEXAMETASO)\s+(NA)\b/gi, '$1$2')
+          .replace(/\b(OXIMETAZOLI)\s+(NA)\b/gi, '$1$2')
+          .replace(/\b(DICLOFENAC)\s+(O)\b/gi, '$1$2')
+          .replace(/\b(TRANEXAMIC)\s+(O)\b/gi, '$1$2')
+          .replace(/\b(DIFENHIDRAM)\s+(INA)\b/gi, '$1$2')
+          .replace(/\b(ONDANSETRO)\s+(N)\b/gi, '$1$2')
+          .replace(/\b(ENDOTRAQUE)\s+(AL)\b/gi, '$1$2')
+          .replace(/\b(INTRAVENOS)\s+(O|Ο)\b/gi, '$1$2')
+          .replace(/\b(RECOLECTOR)\s+(A)\b/gi, '$1$2')
+          .replace(/\b(PROCEDIMIEN)\s+(TOS)\b/gi, '$1$2')
+          .replace(/\b(FLUOROSCOP)\s+(IA)\b/gi, '$1$2')
+          .replace(/\b(BUPIVACAI[NΝ]A)\s+(SIN)\b/gi, '$1 $2')
+          .replace(/\b(PRESERVANT)\s+(ES)\b/gi, '$1$2')
+          .replace(/\b(SUCCINILCOLI)\s+(NA)\b/gi, '$1$2')
+          .replace(/\b(ADENOIDECT)\s+(OMIA)\b/gi, '$1$2')
+          .replace(/\b(AMIGDALECT)\s+(OMIA)\b/gi, '$1$2')
+          .replace(/\b(CIRCUNCISIO)\s+(N)\b/gi, '$1$2')
+          .replace(/\b(TRAUMATOLO)\s+(GIA)\b/gi, '$1$2')
+          .replace(/\b(CATETERISM)\s+(O)\b/gi, '$1$2')
+          .replace(/\b(CANALIZACIO)\s+(N)\b/gi, '$1$2')
+          .replace(/\b(HIDROMORFO)\s+(NA)\b/gi, '$1$2')
+          .replace(/\b(MACROGOTE)\s+(O)\b/gi, '$1$2')
+          .replace(/\b(JERINGA\s+PRELLENAD)\s+(A)\b/gi, '$1$2')
+          .replace(/^\d+\.\d{2}\s+/, '')
+          .replace(/\s+\d+\.\d{2}$/, '')
+          .trim();
+
+        // 6. PRIMER PASO: ValorGlosaTotalxServ <- columna 'Valor Servicio' del PDF
+        let valorServicio = rowValServToken ? parsePdfAmount([rowValServToken]) : parsePdfAmount(cols.valServ);
+        if (valorServicio == null && leakedValServ) {
+          valorServicio = parseFloat(leakedValServ) || 0;
+        }
+        if (valorServicio == null && financialTokens.length > 0) {
+          valorServicio = parsePdfAmount([financialTokens[0]]);
+        }
+        valorServicio = Number(valorServicio) || 0;
+
+        // 7. SEGUNDO PASO: ValoraObjetadoIPS <- columna 'Valor Total Glosa' del PDF
+        const rightAmounts = financialTokens
+          .filter(function (t) { return !rowValServToken || t !== rowValServToken; })
+          .map(function (t) { return { token: t, val: parsePdfAmount([t]) }; })
+          .filter(function (entry) { return entry.val !== null; });
+
+        let valorTotalGlosa = 0;
+        if (rightAmounts.length >= 3) {
+          // Orden habitual tras Valor Servicio: [Cant Fact, Valor Unitario, Valor Total Glosa, Valor Detalle Glosa]
+          valorTotalGlosa = rightAmounts[2].val;
+        } else if (rightAmounts.length === 2) {
+          valorTotalGlosa = rightAmounts[1].val;
+        } else if (rightAmounts.length === 1) {
+          valorTotalGlosa = rightAmounts[0].val;
+        } else {
+          const fallbackGlosa = parsePdfAmount(cols.valTotGlosa);
+          valorTotalGlosa = fallbackGlosa != null ? fallbackGlosa : 0;
+        }
+
+        // 8. CodMotvGlosaGeneral y CodMotvGlosaEspc
+        const rightMotTokens = sortCell(
+          sortedRowTokens.filter(function (t) { return t.x >= (anchors.obs - 6); })
+        ).map(function (t) { return t.str.trim().toUpperCase(); });
+
+        const rightMotJoined = rightMotTokens.join(' ');
+        let codGen = '';
+        let codEsp = '';
+
+        // Detectar códigos compuestos tipo TA02, AU01, SO30, FA05, CL01, CO02, CA01, PE01
+        const compoundMatch = rightMotJoined.match(/\b(TA|AU|SO|FA|CL|CO|CA|PE)\s*[-:]?\s*(\d{2})\b/);
+        if (compoundMatch) {
+          codGen = compoundMatch[1];
+          codEsp = compoundMatch[2];
+        } else {
+          const genToken = rightMotTokens.find(function (s) {
+            return /^(TA|AU|SO|FA|CL|CO|CA|PE)$/.test(s);
+          });
+          if (genToken) {
+            codGen = genToken;
+          } else {
+            const looseGen = rightMotJoined.match(/\b(TA|AU|SO|FA|CL|CO|CA|PE)\b/);
+            if (looseGen) codGen = looseGen[1];
+          }
+
+          const espToken = sortCell(cols.codEsp)
+            .map(function (t) { return t.str.trim(); })
+            .join(' ')
+            .match(/\b(\d{2})\b/);
+          if (espToken) {
+            codEsp = espToken[1];
+          } else {
+            const looseEsp = rightMotJoined.match(/\b(\d{2})\b/);
+            if (looseEsp) codEsp = looseEsp[1];
+          }
+        }
+
+        return {
+          NumeroRad_: numeroRad,
+          PrefijoFac_: prefijoFac,
+          NumeroFac_: numeroFac,
+          NUMREG: numReg,
+          NombreServicio: nombreServicio,
+          ValorGlosaTotalxServ: valorServicio,
+          CodMotvGlosaGeneral: codGen,
+          CodMotvGlosaEspc: codEsp,
+          ValorAceptadoIPS: 0,
+          ValoraObjetadoIPS: valorTotalGlosa,
+          CodigoRespuesta: '',
+          ConceptoRespuesta: '',
+          ObservacionIPS: '',
+          CopiaSoportes: '',
+          _sourceFile: sourceFileName
+        };
+      }
+
+      // Extrae todos los registros de una página segmentando horizontalmente por anclas de fila (FCNL / Fecha Rad.)
+      function extractRecordsFromPageItems(items, pageWidth, sourceFileName) {
+        if (!items || items.length === 0) return [];
+
+        const anchors = detectColumnAnchors(items, pageWidth);
+        const bodyItems = items.filter(function (it) {
+          if (anchors.headerBottomY !== null && it.y > anchors.headerBottomY) return false;
+          const s = it.str.trim();
+          if (/^P[aá]gina\s+\d+/i.test(s)) return false;
+          if (/^Total\s+(Glosa|General|Factura)/i.test(s)) return false;
+          return true;
+        });
+
+        // Buscar anclas verticales de inicio de fila usando el prefijo FCNL o fechas DD/MM/YYYY en la columna izquierda
+        let rowAnchors = bodyItems.filter(function (it) {
+          const s = it.str.trim();
+          return /^FCNL$/i.test(s) && it.x > anchors.numRad && it.x < anchors.docAfil;
+        });
+
+        if (rowAnchors.length === 0) {
+          rowAnchors = bodyItems.filter(function (it) {
+            const s = it.str.trim();
+            return /^\d{2}\/\d{2}\/\d{4}$/.test(s) && it.x < anchors.numRad;
+          });
+        }
+
+        // Ordenar de arriba hacia abajo (en PDF, Y mayor está más arriba en la página)
+        rowAnchors.sort(function (a, b) { return b.y - a.y; });
+
+        // Deduplicar anclas que pertenezcan al mismo renglón (diferencia Y < 6px)
+        const dedupedAnchors = [];
+        rowAnchors.forEach(function (anchor) {
+          const last = dedupedAnchors[dedupedAnchors.length - 1];
+          if (!last || Math.abs(last.y - anchor.y) >= 6) {
+            dedupedAnchors.push(anchor);
+          }
+        });
+        rowAnchors = dedupedAnchors;
+
+        const records = [];
+        if (rowAnchors.length > 0) {
+          for (let i = 0; i < rowAnchors.length; i++) {
+            const currY = rowAnchors[i].y;
+            const nextY = i === rowAnchors.length - 1 ? -Infinity : rowAnchors[i + 1].y;
+
+            // En Salud Total EPS, las líneas multilínea de Servicio pueden empezar ligeramente arriba de FCNL (+8px)
+            // y extenderse hacia abajo hasta justo encima de la siguiente fila (nextY + 8px).
+            const topY = i === 0 ? (currY + 22) : (currY + 8);
+            const bottomY = i === rowAnchors.length - 1 ? -Infinity : (nextY + 8);
+
+            const band = bodyItems.filter(function (it) {
+              return it.y <= topY && it.y > bottomY;
+            });
+
+            const rec = parseBandToRecord(band, anchors, sourceFileName);
+            if (rec) records.push(rec);
+          }
+        }
+
+        return records;
+      }
+
+      async function handlePdfFiles(fileList) {
+        const files = Array.from(fileList || []).filter(function (f) {
+          return (f.type && f.type.toLowerCase().includes('pdf')) || f.name.toLowerCase().endsWith('.pdf');
+        });
+
+        if (files.length === 0) {
+          showAlert('warning', 'Archivo no compatible', 'Por favor selecciona uno o más archivos en formato PDF (.pdf).');
+          return;
+        }
+
+        const progressWrapper = document.getElementById('progress-wrapper');
+        const progressText = document.getElementById('progress-text');
+        const progressPercent = document.getElementById('progress-percent');
+        const progressBar = document.getElementById('progress-bar');
+
+        progressWrapper.classList.remove('hidden');
+        let totalAdded = 0;
+
+        for (let fIdx = 0; fIdx < files.length; fIdx++) {
+          const file = files[fIdx];
+          try {
+            progressText.textContent = 'Leyendo ' + file.name + '...';
+            progressPercent.textContent = '0%';
+            progressBar.style.width = '0%';
+
+            const buffer = await readFileAsArrayBuffer(file);
+            const pdf = await loadPdfDocument(buffer);
+            const numPages = pdf.numPages;
+            let fileRecordsCount = 0;
+
+            for (let pageNum = 1; pageNum <= numPages; pageNum++) {
+              const page = await pdf.getPage(pageNum);
+              const viewport = page.getViewport({ scale: 1.0 });
+              const textContent = await page.getTextContent();
+
+              const items = textContent.items
+                .filter(function (item) { return item.str && item.str.trim().length > 0; })
+                .map(function (item) {
+                  return {
+                    str: item.str,
+                    x: item.transform[4],
+                    y: item.transform[5],
+                    width: item.width || 0
+                  };
+                });
+
+              const pageRecords = extractRecordsFromPageItems(items, viewport.width, file.name);
+              if (pageRecords.length > 0) {
+                state.records.push.apply(state.records, pageRecords);
+                fileRecordsCount += pageRecords.length;
+                totalAdded += pageRecords.length;
+              }
+
+              const pct = Math.round((pageNum / numPages) * 100);
+              progressText.textContent = file.name + ' (Pág. ' + pageNum + ' de ' + numPages + ')';
+              progressPercent.textContent = pct + '%';
+              progressBar.style.width = pct + '%';
+
+              if (pageNum % 5 === 0) {
+                await new Promise(function (r) { setTimeout(r, 0); });
+              }
+            }
+
+            state.processedFiles.push({
+              name: file.name,
+              pages: numPages,
+              count: fileRecordsCount
+            });
+          } catch (err) {
+            showAlert('error', 'Error procesando ' + file.name, err.message || 'No se pudo extraer el contenido del PDF.');
+          }
+        }
+
+        setTimeout(function () {
+          progressWrapper.classList.add('hidden');
+        }, 600);
+
+        renderProcessedFiles();
+        updateDashboard();
+
+        if (totalAdded > 0) {
+          showAlert(
+            'success',
+            'Extracción completada',
+            'Se extrajeron ' + totalAdded + ' registros nuevos. Valor Servicio -> ValorGlosaTotalxServ y Valor Total Glosa -> ValoraObjetadoIPS.'
+          );
+        } else {
+          showAlert(
+            'warning',
+            'Sin registros detectados',
+            'No se encontraron filas de glosas en el formato esperado de Salud Total EPS.'
+          );
+        }
+      }
+
+      // =========================================================================
+      // 6. MAPEO DE COLUMNAS Y RENDERIZADO DE INTERFAZ
+      // =========================================================================
+      function getRecordValueForHeader(record, header) {
+        const norm = normalizeKey(header);
+        if (norm === 'numerorad' || norm.includes('numerorad')) return record.NumeroRad_;
+        if (norm === 'prefijofac' || norm.includes('prefijofac')) return record.PrefijoFac_;
+        if (norm === 'numerofac' || norm.includes('numerofac')) return record.NumeroFac_;
+        if (norm === 'numreg' || norm.includes('numreg')) return record.NUMREG;
+        if (norm === 'nombreservicio' || norm.includes('nombreservicio') || (norm.includes('nombre') && norm.includes('serv'))) return record.NombreServicio;
+        if (norm.includes('valorglosatotalxser')) return record.ValorGlosaTotalxServ;
+        if (norm.includes('codmotvglosageneral')) return record.CodMotvGlosaGeneral;
+        if (norm.includes('codmotvglosaesp')) return record.CodMotvGlosaEspc;
+        if (norm.includes('valoraceptadoips')) return record.ValorAceptadoIPS;
+        if (norm.includes('valoraobjetadoips') || norm.includes('valorobjetadoips')) return record.ValoraObjetadoIPS;
+        if (norm.includes('codigorespuesta')) return record.CodigoRespuesta;
+        if (norm.includes('conceptorespuesta')) return record.ConceptoRespuesta;
+        if (norm.includes('observacionips')) return record.ObservacionIPS;
+        if (norm.includes('copia') || norm.includes('soporte')) return record.CopiaSoportes;
+        return record[header] != null ? record[header] : '';
+      }
+
+      function setRecordValueForHeader(record, header, rawValue) {
+        const norm = normalizeKey(header);
+        const numericVal = Number(String(rawValue).replace(/[^0-9.-]/g, ''));
+
+        if (norm.includes('numerorad')) record.NumeroRad_ = rawValue;
+        else if (norm.includes('prefijofac')) record.PrefijoFac_ = rawValue;
+        else if (norm.includes('numerofac')) record.NumeroFac_ = rawValue;
+        else if (norm.includes('numreg')) record.NUMREG = isNaN(numericVal) || rawValue === '' ? rawValue : numericVal;
+        else if (norm.includes('nombreservicio') || (norm.includes('nombre') && norm.includes('serv'))) record.NombreServicio = rawValue;
+        else if (norm.includes('valorglosatotalxser')) record.ValorGlosaTotalxServ = isNaN(numericVal) ? 0 : numericVal;
+        else if (norm.includes('codmotvglosageneral')) record.CodMotvGlosaGeneral = rawValue.toUpperCase();
+        else if (norm.includes('codmotvglosaesp')) record.CodMotvGlosaEspc = rawValue;
+        else if (norm.includes('valoraceptadoips')) record.ValorAceptadoIPS = isNaN(numericVal) ? 0 : numericVal;
+        else if (norm.includes('valoraobjetadoips') || norm.includes('valorobjetadoips')) record.ValoraObjetadoIPS = isNaN(numericVal) ? 0 : numericVal;
+        else if (norm.includes('codigorespuesta')) record.CodigoRespuesta = rawValue;
+        else if (norm.includes('conceptorespuesta')) record.ConceptoRespuesta = rawValue;
+        else if (norm.includes('observacionips')) record.ObservacionIPS = rawValue;
+        else if (norm.includes('copia') || norm.includes('soporte')) record.CopiaSoportes = rawValue;
+        else record[header] = rawValue;
+      }
+
+      function getFilteredRecords() {
+        return state.records
+          .map(function (rec, idx) { return { rec: rec, idx: idx }; })
+          .filter(function (entry) {
+            const r = entry.rec;
+            if (state.filterCode !== 'ALL' && r.CodMotvGlosaGeneral !== state.filterCode) {
+              return false;
+            }
+            if (state.searchQuery) {
+              const q = state.searchQuery.toLowerCase();
+              const hay = [
+                r.NumeroRad_,
+                r.PrefijoFac_,
+                r.NumeroFac_,
+                r.NUMREG,
+                r.NombreServicio,
+                r.CodMotvGlosaGeneral,
+                r.CodMotvGlosaEspc
+              ].join(' ').toLowerCase();
+              return hay.includes(q);
+            }
+            return true;
+          });
+      }
+
+      function renderProcessedFiles() {
+        const badge = document.getElementById('pdf-files-badge');
+        const list = document.getElementById('processed-files-list');
+        badge.textContent = state.processedFiles.length + (state.processedFiles.length === 1 ? ' archivo procesado' : ' archivos procesados');
+
+        list.innerHTML = state.processedFiles.map(function (f) {
+          return '<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-clinical-50 border border-clinical-200 text-[11px] font-medium text-clinical-900">' +
+            '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>' +
+            '<span class="truncate max-w-[160px]" title="' + escapeHtml(f.name) + '">' + escapeHtml(f.name) + '</span>' +
+            '<span class="text-slate-400">(' + f.count + ' filas)</span>' +
+            '</span>';
+        }).join('');
+      }
+
+      function updateKPIs() {
+        const totalRows = state.records.length;
+        const uniqueInvoices = new Set(
+          state.records.map(function (r) { return r.NumeroFac_; }).filter(Boolean)
+        ).size;
+
+        let sumValorServicio = 0;
+        let sumValorGlosa = 0;
+        state.records.forEach(function (r) {
+          sumValorServicio += Number(r.ValorGlosaTotalxServ) || 0;
+          sumValorGlosa += Number(r.ValoraObjetadoIPS) || 0;
+        });
+
+        document.getElementById('kpi-rows').textContent = totalRows.toLocaleString('es-CO');
+        document.getElementById('kpi-invoices').textContent = uniqueInvoices.toLocaleString('es-CO');
+        document.getElementById('kpi-valor-servicio').textContent = formatCurrencyCOP(sumValorServicio);
+        document.getElementById('kpi-valor-glosa').textContent = formatCurrencyCOP(sumValorGlosa);
+
+        document.getElementById('btn-export-excel').disabled = totalRows === 0;
+      }
+
+      function renderTable() {
+        const thead = document.getElementById('table-head');
+        const tbody = document.getElementById('table-body');
+        const showingLabel = document.getElementById('table-showing-label');
+
+        const headerCells = state.headers.map(function (h) {
+          const cleanH = stripInvisibleChars(h);
+          const shortH = cleanH.length > 30 ? cleanH.slice(0, 30) + '...' : cleanH;
+          return '<th class="py-3 px-3 font-semibold whitespace-nowrap border-r border-clinical-800" title="' + escapeHtml(cleanH) + '">' + escapeHtml(shortH) + '</th>';
+        }).join('');
+
+        thead.innerHTML = '<tr><th class="py-3 px-3 font-semibold text-center w-10 border-r border-clinical-800">#</th>' + headerCells + '</tr>';
+
+        const filtered = getFilteredRecords();
+        showingLabel.textContent = 'Mostrando ' + filtered.length + ' de ' + state.records.length + ' registros';
+
+        if (filtered.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="' + (state.headers.length + 1) + '" class="py-14 px-4 text-center text-slate-400">' +
+            '<p class="text-sm font-semibold text-slate-600">' +
+            (state.records.length === 0 ? 'Aún no hay registros extraídos' : 'No hay registros que coincidan con tu búsqueda') +
+            '</p>' +
+            '<p class="text-xs mt-1">' +
+            (state.records.length === 0 ? 'Sube un PDF de glosas o haz clic en "Cargar datos de prueba".' : 'Prueba limpiando el filtro de código o el buscador.') +
+            '</p></td></tr>';
+          return;
+        }
+
+        const displaySlice = filtered.slice(0, 300);
+        const rowsHtml = displaySlice.map(function (entry, visIdx) {
+          const rec = entry.rec;
+          const realIdx = entry.idx;
+
+          const cells = state.headers.map(function (h) {
+            const val = getRecordValueForHeader(rec, h);
+            const norm = normalizeKey(h);
+            const isCurrency = norm.includes('valorglosatotalxser') || norm.includes('valoraceptadoips') || norm.includes('valoraobjetadoips') || norm.includes('valorobjetadoips');
+            const isService = norm.includes('nombreservicio');
+            const isCodeGen = norm.includes('codmotvglosageneral');
+
+            let extraStyle = 'whitespace-nowrap';
+            if (isCurrency) extraStyle = 'text-right font-mono font-semibold text-slate-800 whitespace-nowrap';
+            else if (isService) extraStyle = 'min-w-[260px] max-w-[360px] leading-snug';
+            else if (isCodeGen) extraStyle = 'text-center font-bold text-clinical-700 whitespace-nowrap';
+
+            return '<td contenteditable="true" data-row="' + realIdx + '" data-header="' + escapeHtml(h) + '" ' +
+              'class="py-2.5 px-3 border-r border-slate-100 focus:bg-clinical-50 focus:outline-none focus:ring-1 focus:ring-inset focus:ring-clinical-500 ' + extraStyle + '">' +
+              escapeHtml(val) +
+              '</td>';
+          }).join('');
+
+          return '<tr class="hover:bg-clinical-50/40 transition-colors">' +
+            '<td class="py-2.5 px-3 text-center text-slate-400 font-mono border-r border-slate-100">' + (visIdx + 1) + '</td>' +
+            cells +
+            '</tr>';
+        }).join('');
+
+        let footerNotice = '';
+        if (filtered.length > 300) {
+          footerNotice = '<tr><td colspan="' + (state.headers.length + 1) + '" class="py-3 px-4 text-center bg-amber-50 text-amber-800 text-xs font-medium">' +
+            'Mostrando los primeros 300 registros en vista previa para mantener fluidez. Al descargar el Excel se exportarán los ' + filtered.length + ' registros completos.' +
+            '</td></tr>';
+        }
+
+        tbody.innerHTML = rowsHtml + footerNotice;
+      }
+
+      function updateDashboard() {
+        updateKPIs();
+        renderTable();
+      }
+
+      // =========================================================================
+      // 7. EXPORTACIÓN A EXCEL (.XLSX) CONSERVANDO PLANTILLA
+      // =========================================================================
+      function exportToExcel() {
+        if (state.records.length === 0) {
+          showAlert('warning', 'Nada para exportar', 'Primero carga al menos un PDF con registros de glosas.');
+          return;
+        }
+
+        try {
+          const aoa = [state.headers.slice()];
+          state.records.forEach(function (rec) {
+            const row = state.headers.map(function (h) {
+              return getRecordValueForHeader(rec, h);
+            });
+            aoa.push(row);
+          });
+
+          const newSheet = XLSX.utils.aoa_to_sheet(aoa);
+          newSheet['!cols'] = state.headers.map(function (h) {
+            const norm = normalizeKey(h);
+            if (norm.includes('nombreservicio')) return { wch: 48 };
+            if (norm.includes('conceptorespuesta') || norm.includes('copia')) return { wch: 42 };
+            if (norm.includes('numerorad')) return { wch: 20 };
+            return { wch: 18 };
+          });
+
+          let wbToExport;
+          if (state.workbook) {
+            wbToExport = state.workbook;
+            wbToExport.Sheets[state.sheetName] = newSheet;
+          } else {
+            wbToExport = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wbToExport, newSheet, 'Hoja1');
+          }
+
+          const today = new Date();
+          const yyyy = today.getFullYear();
+          const mm = String(today.getMonth() + 1).padStart(2, '0');
+          const dd = String(today.getDate()).padStart(2, '0');
+          const fileName = 'RTAGLOSA_890901825_' + dd + mm + yyyy + '.xlsx';
+
+          XLSX.writeFile(wbToExport, fileName);
+          showAlert('success', 'Excel descargado', 'Se generó el archivo "' + fileName + '" con ' + state.records.length + ' registros.');
+        } catch (err) {
+          showAlert('error', 'Error al exportar Excel', err.message || 'No se pudo generar el archivo .xlsx.');
+        }
+      }
+
+      // =========================================================================
+      // 8. DATOS DE PRUEBA REALES (VALIDACIÓN INMEDIATA)
+      // =========================================================================
+      function loadDemoData() {
+        const demoRows = [
+          {
+            NumeroRad_: '300000287437137',
+            PrefijoFac_: 'FCNL',
+            NumeroFac_: 'FCNL 383141',
+            NUMREG: 630752155,
+            NombreServicio: 'CONSULTA DE CONTROL O DE SEGUIMIENTO POR NUTRICION Y DIETETICA',
+            ValorGlosaTotalxServ: 27551,
+            CodMotvGlosaGeneral: 'TA',
+            CodMotvGlosaEspc: '02',
+            ValorAceptadoIPS: 0,
+            ValoraObjetadoIPS: 932,
+            CodigoRespuesta: '',
+            ConceptoRespuesta: '',
+            ObservacionIPS: '',
+            CopiaSoportes: '',
+            _sourceFile: 'Ejemplo_SaludTotal.pdf'
+          },
+          {
+            NumeroRad_: '300000287437137',
+            PrefijoFac_: 'FCNL',
+            NumeroFac_: 'FCNL 383143',
+            NUMREG: 628804793,
+            NombreServicio: 'CONSULTA DE CONTROL O DE SEGUIMIENTO POR MEDICINA ESPECIALIZADA',
+            ValorGlosaTotalxServ: 68400,
+            CodMotvGlosaGeneral: 'AU',
+            CodMotvGlosaEspc: '01',
+            ValorAceptadoIPS: 0,
+            ValoraObjetadoIPS: 68400,
+            CodigoRespuesta: '',
+            ConceptoRespuesta: '',
+            ObservacionIPS: '',
+            CopiaSoportes: '',
+            _sourceFile: 'Ejemplo_SaludTotal.pdf'
+          },
+          {
+            NumeroRad_: '300000287437137',
+            PrefijoFac_: 'FCNL',
+            NumeroFac_: 'FCNL 383149',
+            NUMREG: 630199733,
+            NombreServicio: 'ECOCARDIOGRAMA TRANSTORACICO (PEDIATRICO)',
+            ValorGlosaTotalxServ: 313079,
+            CodMotvGlosaGeneral: 'SO',
+            CodMotvGlosaEspc: '30',
+            ValorAceptadoIPS: 0,
+            ValoraObjetadoIPS: 10840,
+            CodigoRespuesta: '',
+            ConceptoRespuesta: '',
+            ObservacionIPS: '',
+            CopiaSoportes: '',
+            _sourceFile: 'Ejemplo_SaludTotal.pdf'
+          }
+        ];
+
+        state.records = state.records.concat(demoRows);
+        state.processedFiles.push({
+          name: 'Ejemplo_SaludTotal.pdf',
+          pages: 1,
+          count: demoRows.length
+        });
+
+        renderProcessedFiles();
+        updateDashboard();
+        showAlert('success', 'Datos de prueba cargados', 'Verifica cómo FCNL, NumeroFac_, NUMREG, NombreServicio y los montos coinciden con tu plantilla.');
+      }
+
+      // =========================================================================
+      // 9. INICIALIZACIÓN DE EVENTOS DE INTERFAZ
+      // =========================================================================
+      function bindDropzone(zoneEl, inputEl, onFilesCallback) {
+        // Evitar que el clic dentro del propio input vuelva a disparar el contenedor
+        inputEl.addEventListener('click', function (e) {
+          e.stopPropagation();
+        });
+
+        zoneEl.addEventListener('click', function (e) {
+          if (e.target !== inputEl) {
+            inputEl.click();
+          }
+        });
+
+        inputEl.addEventListener('change', function (e) {
+          const selectedFiles = e.target.files ? Array.from(e.target.files) : [];
+          if (selectedFiles.length > 0) {
+            onFilesCallback(selectedFiles);
+          }
+          // Limpiar input después de capturar la lista para permitir re-adjuntar el mismo archivo
+          setTimeout(function () {
+            inputEl.value = '';
+          }, 100);
+        });
+
+        ['dragenter', 'dragover'].forEach(function (evtName) {
+          zoneEl.addEventListener(evtName, function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            zoneEl.classList.add('border-clinical-600', 'bg-clinical-100/70');
+          });
+        });
+
+        ['dragleave', 'drop'].forEach(function (evtName) {
+          zoneEl.addEventListener(evtName, function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            zoneEl.classList.remove('border-clinical-600', 'bg-clinical-100/70');
+          });
+        });
+
+        zoneEl.addEventListener('drop', function (e) {
+          const droppedFiles = e.dataTransfer && e.dataTransfer.files ? Array.from(e.dataTransfer.files) : [];
+          if (droppedFiles.length > 0) {
+            onFilesCallback(droppedFiles);
+          }
+        });
+      }
+
+      document.addEventListener('DOMContentLoaded', function () {
+        renderHeaderPills();
+        updateDashboard();
+
+        // Zona 1: Excel
+        bindDropzone(
+          document.getElementById('dropzone-excel'),
+          document.getElementById('input-excel'),
+          function (files) { handleExcelUpload(files[0]); }
+        );
+
+        // Zona 2: PDFs
+        bindDropzone(
+          document.getElementById('dropzone-pdf'),
+          document.getElementById('input-pdf'),
+          function (files) { handlePdfFiles(files); }
+        );
+
+        // Botón restaurar plantilla por defecto
+        document.getElementById('btn-reset-template').addEventListener('click', function () {
+          state.headers = [...DEFAULT_HEADERS];
+          state.workbook = null;
+          state.sheetName = 'Hoja1';
+          document.getElementById('excel-file-label').textContent = 'Arrastra tu plantilla Excel aquí o haz clic para seleccionar';
+          document.getElementById('excel-status-badge').textContent = '14 subtítulos precargados';
+          renderHeaderPills();
+          renderTable();
+          showAlert('success', 'Plantilla restaurada', 'Se restablecieron los 14 subtítulos base de Fundación Clínica Noel.');
+        });
+
+        // Botón cargar datos de prueba
+        document.getElementById('btn-load-demo').addEventListener('click', loadDemoData);
+
+        // Botón limpiar todo
+        document.getElementById('btn-clear-all').addEventListener('click', function () {
+          state.records = [];
+          state.processedFiles = [];
+          state.filterCode = 'ALL';
+          state.searchQuery = '';
+          document.getElementById('search-input').value = '';
+          document.querySelectorAll('.filter-btn').forEach(function (btn) {
+            const isAll = btn.getAttribute('data-code') === 'ALL';
+            btn.className = isAll
+              ? 'filter-btn active px-3 py-1.5 rounded-lg text-xs font-semibold bg-clinical-600 text-white transition'
+              : 'filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-clinical-50 transition';
+          });
+          renderProcessedFiles();
+          updateDashboard();
+          document.getElementById('alert-box').classList.add('hidden');
+        });
+
+        // Botón exportar Excel
+        document.getElementById('btn-export-excel').addEventListener('click', exportToExcel);
+
+        // Cerrar alerta
+        document.getElementById('btn-close-alert').addEventListener('click', function () {
+          document.getElementById('alert-box').classList.add('hidden');
+        });
+
+        // Buscador en vivo
+        document.getElementById('search-input').addEventListener('input', function (e) {
+          state.searchQuery = e.target.value.trim();
+          renderTable();
+        });
+
+        // Filtros por código de motivo general
+        document.querySelectorAll('.filter-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            state.filterCode = btn.getAttribute('data-code');
+            document.querySelectorAll('.filter-btn').forEach(function (b) {
+              b.className = 'filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-clinical-50 transition';
+            });
+            btn.className = 'filter-btn active px-3 py-1.5 rounded-lg text-xs font-semibold bg-clinical-600 text-white transition';
+            renderTable();
+          });
+        });
+
+        // Edición en línea de celdas en la tabla
+        document.getElementById('table-body').addEventListener('blur', function (e) {
+          const td = e.target.closest('td[contenteditable="true"]');
+          if (!td) return;
+          const rowIdx = Number(td.getAttribute('data-row'));
+          const header = td.getAttribute('data-header');
+          if (!isNaN(rowIdx) && state.records[rowIdx]) {
+            setRecordValueForHeader(state.records[rowIdx], header, td.textContent.trim());
+            updateKPIs();
+          }
+        }, true);
+      });
+    })();
+  </script>
+</body>
+</html>
